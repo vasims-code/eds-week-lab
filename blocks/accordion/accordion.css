@@ -1,0 +1,5 @@
+.accordion .accordion-item { border-bottom: 1px solid #ccc; }
+.accordion summary { padding: 1rem; cursor: pointer; font-weight: 700; }
+.accordion .accordion-panel { padding: 0 1rem 1rem; }
+.accordion .accordion-invalid { outline: 2px dashed #c00; padding: 1rem; }
+.accordion.compact summary { padding-block: 0.5rem; }
