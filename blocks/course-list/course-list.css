@@ -1,0 +1,16 @@
+.course-list ul {
+  list-style: none;
+  padding: 0;
+}
+
+.course-list li {
+  margin-block: 1.25rem;
+}
+
+.course-list li > a {
+  font-weight: 700;
+}
+
+.course-list li > p {
+  margin: 0.25rem 0 0;
+}
