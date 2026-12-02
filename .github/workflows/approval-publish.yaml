@@ -1,0 +1,62 @@
+name: Publish approved page
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  issues: write
+
+jobs:
+  publish:
+    # Run only when the "approved" label is added to an approval request
+    if: >-
+      github.event.label.name == 'approved' &&
+      contains(github.event.issue.labels.*.name, 'approval-request')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Read the page path from the issue
+        id: page
+        env:
+          BODY: ${{ github.event.issue.body }}
+        run: |
+          PAGE_PATH=$(printf '%s\n' "$BODY" | sed -n 's/^Path: *//p' | head -n 1 | tr -d '\r ')
+          if ! printf '%s' "$PAGE_PATH" | grep -Eq '^/([a-z0-9][a-z0-9._/-]*)?$' \
+            || printf '%s' "$PAGE_PATH" | grep -q '\.\.'; then
+            echo "::error::Not a valid page path: '$PAGE_PATH'"
+            exit 1
+          fi
+          echo "path=$PAGE_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Publish with the Admin API
+        env:
+          AEM_API_KEY: ${{ secrets.AEM_ADMIN_API_KEY }}
+          PAGE_PATH: ${{ steps.page.outputs.path }}
+        run: |
+          STATUS=$(curl -s -o response.json -w '%{http_code}' -X POST \
+            -H "Authorization: token $AEM_API_KEY" \
+            "https://admin.hlx.page/live/vasims-code/eds-week-lab/main$PAGE_PATH")
+          cat response.json
+          echo
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::Admin API returned HTTP $STATUS"
+            exit 1
+          fi
+
+      - name: Comment and close the issue
+        env:
+          PAGE_PATH: ${{ steps.page.outputs.path }}
+          APPROVER: ${{ github.actor }}
+        run: |
+          gh issue close "$ISSUE" --repo "$REPO" --comment \
+            "Approved by @$APPROVER and published: https://main--eds-week-lab--vasims-code.aem.live$PAGE_PATH"
+
+      - name: Report a failure on the issue
+        if: failure()
+        run: |
+          gh issue comment "$ISSUE" --repo "$REPO" --body \
+            "Publishing failed. Open the Actions tab and check the run log: https://github.com/$REPO/actions/runs/${{ github.run_id }}"
